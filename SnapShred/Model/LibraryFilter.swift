@@ -28,6 +28,7 @@ struct Album: Hashable, Identifiable {
         }
         return albums.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
+    
 }
 
 /// Which slice of the library the deck is built from.
