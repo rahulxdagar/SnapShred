@@ -9,6 +9,7 @@ import SwiftUI
 /// The main swiping experience.
 struct DeckScreen: View {
     @Environment(SwipeSession.self) private var session
+    @Environment(SmartHints.self) private var hints
 
     @State private var drag: CGSize = .zero
     @State private var isFlying = false
@@ -61,7 +62,19 @@ struct DeckScreen: View {
         .sensoryFeedback(.impact(flexibility: .soft), trigger: undoCount)
         .task {
             if !session.isLoaded { session.reload() }
+            hints.pruneMissing()
         }
+        .task(id: HintRequest(ids: upcoming.map(\.localIdentifier), isActive: hints.isActive)) {
+            if hints.isActive { hints.prefetch(upcoming) }
+        }
+    }
+
+    /// The cards Apple Intelligence looks at ahead of time, top card first.
+    private var upcoming: [PHAsset] { Array(session.deck.prefix(4)) }
+
+    private struct HintRequest: Equatable {
+        let ids: [String]
+        let isActive: Bool
     }
 
     private var subtitle: String {
@@ -123,7 +136,13 @@ struct DeckScreen: View {
                 let isTop = index == 0
                 let depth = max(0, CGFloat(index) - (pull?.progress ?? 0))
 
-                PhotoCard(asset: asset, pull: isTop ? pull : nil, isActive: isTop)
+                PhotoCard(
+                    asset: asset,
+                    pull: isTop ? pull : nil,
+                    isActive: isTop,
+                    hint: hints.isActive ? hints.hint(for: asset) : nil,
+                    isAwaitingHint: isTop && hints.isPending(asset)
+                )
                     .matchedTransitionSource(id: asset.localIdentifier, in: cardNamespace)
                     .onTapGesture { openViewer(for: asset) }
                     .scaleEffect(1 - depth * 0.06)
@@ -150,8 +169,14 @@ struct DeckScreen: View {
 
     private func accessibilityLabel(for asset: PHAsset) -> String {
         let kind = asset.mediaType == .video ? "Video" : "Photo"
-        guard let date = asset.creationDate else { return kind }
-        return "\(kind) from \(date.formatted(date: .long, time: .omitted))"
+        var label = kind
+        if let date = asset.creationDate {
+            label = "\(kind) from \(date.formatted(date: .long, time: .omitted))"
+        }
+        if hints.isActive, let hint = hints.hint(for: asset) {
+            label += ". Apple Intelligence: \(hint.caption). \(hint.verdict.advice)"
+        }
+        return label
     }
 
     // MARK: Viewer
@@ -332,6 +357,8 @@ struct DeckScreen: View {
                     }
                 }
 
+                intelligenceSection
+
                 Section {
                     Button("Reset Progress", systemImage: "arrow.counterclockwise", role: .destructive) {
                         confirmReset = true
@@ -360,6 +387,29 @@ struct DeckScreen: View {
                 .animation(.snappy, value: session.bin.count)
             }
             .accessibilityLabel("Shred bin, \(session.bin.count) items")
+        }
+    }
+
+    /// The Smart Hints switch, or why Apple Intelligence isn't available yet.
+    @ViewBuilder
+    private var intelligenceSection: some View {
+        @Bindable var hints = hints
+
+        switch hints.availability {
+        case .available:
+            Section("Apple Intelligence") {
+                Toggle("Smart Hints", systemImage: "sparkles", isOn: $hints.isEnabled)
+            }
+        case .turnedOff:
+            Section("Apple Intelligence") {
+                Text("Turn on Apple Intelligence in Settings to get smart hints.")
+            }
+        case .preparing:
+            Section("Apple Intelligence") {
+                Text("Smart hints will appear once Apple Intelligence is ready.")
+            }
+        case .unsupported:
+            EmptyView()
         }
     }
 }

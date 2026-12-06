@@ -4,6 +4,7 @@
 //
 
 import AVFoundation
+import ImageIO
 import Photos
 import UIKit
 
@@ -74,6 +75,28 @@ nonisolated final class PhotoService: @unchecked Sendable {
         }
     }
 
+    /// The image and metadata Apple Intelligence needs to give a hint, or `nil` if the image can't be loaded.
+    func analysisInput(for asset: PHAsset, targetSize: CGSize) async -> PhotoAnalyzer.Input? {
+        let image: UIImage? = await withCheckedContinuation { continuation in
+            let options = PHImageRequestOptions()
+            // High quality delivers exactly once, so the continuation resumes once.
+            options.deliveryMode = .highQualityFormat
+            options.resizeMode = .fast
+            options.isNetworkAccessAllowed = true
+            imageManager.requestImage(for: asset, targetSize: targetSize, contentMode: .aspectFit, options: options) { image, _ in
+                continuation.resume(returning: image)
+            }
+        }
+        guard let image, let cgImage = image.cgImage else { return nil }
+        return PhotoAnalyzer.Input(
+            image: cgImage,
+            orientation: CGImagePropertyOrientation(image.imageOrientation),
+            creationDate: asset.creationDate,
+            isScreenshot: asset.mediaSubtypes.contains(.photoScreenshot),
+            videoDuration: asset.mediaType == .video ? asset.duration : nil
+        )
+    }
+
     func startCaching(_ assets: [PHAsset], targetSize: CGSize) {
         guard !assets.isEmpty else { return }
         imageManager.startCachingImages(for: assets, targetSize: targetSize, contentMode: .aspectFit, options: nil)
@@ -108,6 +131,22 @@ nonisolated final class PhotoService: @unchecked Sendable {
             }
         }
         return total
+    }
+}
+
+nonisolated extension CGImagePropertyOrientation {
+    init(_ orientation: UIImage.Orientation) {
+        switch orientation {
+        case .up: self = .up
+        case .upMirrored: self = .upMirrored
+        case .down: self = .down
+        case .downMirrored: self = .downMirrored
+        case .left: self = .left
+        case .leftMirrored: self = .leftMirrored
+        case .right: self = .right
+        case .rightMirrored: self = .rightMirrored
+        @unknown default: self = .up
+        }
     }
 }
 

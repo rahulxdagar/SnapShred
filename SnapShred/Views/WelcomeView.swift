@@ -8,6 +8,7 @@ import SwiftUI
 /// First-run screen that explains the gestures and asks for library access.
 struct WelcomeView: View {
     @Environment(LibraryAuthorization.self) private var authorization
+    @Environment(SmartHints.self) private var hints
     @Environment(\.openURL) private var openURL
 
     @State private var fanned = false
@@ -74,6 +75,9 @@ struct WelcomeView: View {
             rule("arrow.right", tint: .keep, "Swipe right to keep")
             rule("arrow.up", tint: .favorite, "Swipe up to keep and favorite")
             rule("arrow.down", tint: .later, "Swipe down to decide later")
+            if hints.availability == .available {
+                rule("sparkles", tint: .favorite, "Apple Intelligence points out clutter")
+            }
             rule("lock.shield", tint: .white, "Nothing is deleted until you confirm")
         }
         .padding(20)
@@ -123,4 +127,5 @@ struct WelcomeView: View {
 #Preview {
     WelcomeView()
         .environment(LibraryAuthorization())
+        .environment(SmartHints())
 }
