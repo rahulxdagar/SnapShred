@@ -172,6 +172,44 @@ final class SwipeSession {
         return entry.direction
     }
 
+    // MARK: Sorting
+
+    /// Every item in the current deck that's still waiting for a verdict, in deck order.
+    func undecidedAssets() -> [PHAsset] {
+        guard let fetchResult else { return [] }
+        var assets: [PHAsset] = []
+        fetchResult.enumerateObjects { [store] asset, _, _ in
+            if store.decision(for: asset.localIdentifier) == nil { assets.append(asset) }
+        }
+        return assets
+    }
+
+    func isUndecided(_ asset: PHAsset) -> Bool {
+        store.decision(for: asset.localIdentifier) == nil
+    }
+
+    /// Marks several items for shredding at once, as if each had been swiped left.
+    /// They wait in the bin like any other, so nothing is deleted yet.
+    func shred(_ assets: [PHAsset]) {
+        var moved = Set<String>()
+        for asset in assets {
+            let id = asset.localIdentifier
+            guard store.decision(for: id) == nil, !moved.contains(id) else { continue }
+            store.record(.shred, for: id)
+            bin.append(asset)
+            moved.insert(id)
+        }
+        guard !moved.isEmpty else { return }
+
+        remaining = max(0, remaining - moved.count)
+        sessionShredded += moved.count
+        deck.removeAll { moved.contains($0.localIdentifier) }
+        deferred.removeAll { moved.contains($0.localIdentifier) }
+        // Undoing an earlier "later" swipe must not bring a binned card back.
+        history.removeAll { moved.contains($0.asset.localIdentifier) }
+        refillDeck()
+    }
+
     // MARK: Bin
 
     func restore(_ asset: PHAsset) {

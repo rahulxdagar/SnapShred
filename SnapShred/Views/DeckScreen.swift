@@ -18,6 +18,7 @@ struct DeckScreen: View {
     @State private var swipeCount = 0
     @State private var undoCount = 0
     @State private var showBin = false
+    @State private var showSorter = false
     @State private var confirmReset = false
     @State private var cardSize: CGSize = .zero
     @State private var viewerAsset: PHAsset?
@@ -42,6 +43,9 @@ struct DeckScreen: View {
             }
             .sheet(isPresented: $showBin) {
                 ReviewBinView()
+            }
+            .sheet(isPresented: $showSorter) {
+                ScreenshotSorterView()
             }
             .fullScreenCover(isPresented: $showViewer, onDismiss: applyViewerDecision) {
                 if let asset = viewerAsset {
@@ -371,6 +375,15 @@ struct DeckScreen: View {
             }
         }
 
+        if session.filter.isScreenshotDeck, hints.isActive {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Sort Screenshots", systemImage: "wand.and.sparkles") {
+                    showSorter = true
+                }
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
+
         ToolbarItem(placement: .topBarTrailing) {
             Button {
                 showBin = true
@@ -399,6 +412,12 @@ struct DeckScreen: View {
         case .available:
             Section("Apple Intelligence") {
                 Toggle("Smart Hints", systemImage: "sparkles", isOn: $hints.isEnabled)
+                if hints.isEnabled {
+                    Button("Sort Screenshots", systemImage: "wand.and.sparkles") {
+                        if !session.filter.isScreenshotDeck { session.filter = .screenshots }
+                        showSorter = true
+                    }
+                }
             }
         case .turnedOff:
             Section("Apple Intelligence") {
