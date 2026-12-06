@@ -75,6 +75,11 @@ enum LibraryFilter: Hashable, Identifiable {
         }
     }
 
+    /// Decks the screenshot sorter can work through.
+    var isScreenshotDeck: Bool {
+        self == .screenshots || self == .oldScreenshots
+    }
+
     var emptyTitle: String {
         switch self {
         case .onThisDay: "No Memories Today"

@@ -13,6 +13,10 @@ struct PhotoCard: View {
     var pull: (direction: SwipeDirection, progress: CGFloat)?
     /// Only the top card plays motion, so cards underneath stay cheap.
     var isActive = false
+    /// Apple Intelligence's take on this photo, once it has one.
+    var hint: SmartHint?
+    /// Shows a placeholder while the hint is still being worked out.
+    var isAwaitingHint = false
 
     static let cornerRadius: CGFloat = 36
 
@@ -20,6 +24,7 @@ struct PhotoCard: View {
         AssetImage(asset: asset, style: .fitOverBlur)
             .overlay { motion }
             .overlay(alignment: .bottom) { details.padding(14) }
+            .overlay(alignment: .topLeading) { hintOverlay }
             .overlay { stamp }
             .clipShape(.rect(cornerRadius: Self.cornerRadius, style: .continuous))
             .overlay {
@@ -94,6 +99,26 @@ struct PhotoCard: View {
         if asset.mediaSubtypes.contains(.photoPanorama) { symbols.append("pano") }
         if asset.mediaSubtypes.contains(.photoHDR) { symbols.append("camera.filters") }
         return symbols
+    }
+
+    // MARK: Hint
+
+    /// Fades out quickly as the card is dragged, making room for the verdict stamp.
+    private var hintOverlay: some View {
+        ZStack(alignment: .topLeading) {
+            if let hint {
+                HintBadge(hint: hint)
+                    .transition(.blurReplace)
+            } else if isAwaitingHint {
+                HintPlaceholder()
+                    .transition(.blurReplace)
+            }
+        }
+        .padding(14)
+        .opacity(1 - min(1, Double(pull?.progress ?? 0) * 2.5))
+        .animation(.smooth(duration: 0.45), value: hint)
+        .animation(.smooth(duration: 0.45), value: isAwaitingHint)
+        .allowsHitTesting(false)
     }
 
     // MARK: Stamp
