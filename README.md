@@ -1,6 +1,6 @@
 # SnapShred
 
-**Tinder for your camera roll.** SnapShred shows your photos one at a time — swipe right to keep, swipe left to shred. When you're done, review the pile and delete everything in one tap.
+**Tinder for your camera roll.** SnapShred shows your photos one at a time - swipe right to keep, swipe left to shred. When you're done, review the pile and delete everything in one tap.
 
 Built with SwiftUI and the iOS 27 **Liquid Glass** design language. On devices with Apple Intelligence, an on-device model points out the clutter for you.
 
